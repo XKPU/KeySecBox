@@ -119,6 +119,36 @@ void test_aes_gcm_round_trip_and_authentication()
           "AES-GCM authentication failure retains a diagnostic");
 }
 
+void test_aes_gcm_empty_payload_round_trip()
+{
+    std::vector<uint8_t> key(32, 0x24);
+    const std::vector<uint8_t> plaintext;
+    std::vector<uint8_t> nonce;
+    std::vector<uint8_t> ciphertext;
+    std::vector<uint8_t> recovered{ 0xCC };
+    std::wstring error;
+
+    ksbx::crypto::GcmCtx context;
+    check(context.init(key, &error), "AES-GCM context initializes for empty payload");
+    check(context.encrypt(plaintext, nonce, ciphertext, &error),
+          "AES-GCM encrypts an empty payload");
+    check(nonce.size() == 12, "empty payload still receives a 96-bit nonce");
+    check(ciphertext.size() == 16,
+          "empty payload is represented by its 128-bit authentication tag only");
+    check(context.decrypt(nonce, ciphertext, recovered),
+          "AES-GCM authenticates and decrypts an empty payload");
+    check(recovered.empty(), "empty-payload round trip returns an empty plaintext");
+
+    ciphertext.back() ^= 0x01;
+    recovered.assign(1, 0xCC);
+    check(!context.decrypt(nonce, ciphertext, recovered),
+          "AES-GCM rejects a modified tag for an empty payload");
+    check(recovered.empty(),
+          "failed empty-payload authentication exposes no plaintext");
+    check(!context.last_error().empty(),
+          "empty-payload authentication failure retains a diagnostic");
+}
+
 void test_pbkdf2_unicode_password()
 {
     const std::vector<uint8_t> salt(16, 0x39);
@@ -144,6 +174,7 @@ int main()
     test_rng_exhaustion_is_fail_closed();
     test_rng_rejects_missing_provider();
     test_aes_gcm_round_trip_and_authentication();
+    test_aes_gcm_empty_payload_round_trip();
     test_pbkdf2_unicode_password();
 
     std::printf("\n%d checks, %d failure(s)\n", checks, failures);
