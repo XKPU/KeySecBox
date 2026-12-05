@@ -315,7 +315,7 @@ public sealed partial class HiddenFilesDialog : ContentDialog
     {
         if (_store is not { } store || !row.HasPassword) return true;
         var verified = await PromptPasswordAsync($"「{row.DisplayName}」已设置单独密码，请输入：",
-            p => store.HiddenCheckPassword(row.FullPath, p) == NativeMethods.KSBOX_OK);
+            p => store.HiddenCheckPassword(row.FullPath, p));
         return verified is not null;
     }
 
