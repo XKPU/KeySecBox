@@ -143,8 +143,6 @@ bool GcmCtx::encrypt(const std::vector<uint8_t>& plaintext,
 
     if (!valid)
         return fail(L"AES-256-GCM encryption requested while the crypto context is not initialized.");
-    if (plaintext.empty())
-        return fail(L"AES-256-GCM does not accept an empty plaintext in this storage format.");
 
     std::wstring rngError;
     if (!random_bytes(out_nonce, 12, &rngError))
@@ -160,27 +158,40 @@ bool GcmCtx::encrypt(const std::vector<uint8_t>& plaintext,
     authInfo.pbTag = tag.data();
     authInfo.cbTag = static_cast<ULONG>(tag.size());
 
-    ULONG cipherLength = 0;
-    NTSTATUS status = BCryptEncrypt(hKey,
-        const_cast<PUCHAR>(plaintext.data()),
-        static_cast<ULONG>(plaintext.size()),
-        &authInfo, nullptr, 0, nullptr, 0, &cipherLength, 0);
-    if (status != 0 && status != STATUS_BUFFER_TOO_SMALL)
-        return fail(status_text(L"BCryptEncrypt(AES-GCM size query)", status));
-    if (cipherLength == 0)
-        return fail(L"BCryptEncrypt(AES-GCM size query) returned an empty output length.");
+    if (plaintext.empty()) {
+        // CNG documents NULL input + NULL output as the authenticated-encryption
+        // zero-length operation. The tag is still produced and authenticates the
+        // empty payload; avoid passing vector::data() when the vector is empty.
+        ULONG written = 0;
+        NTSTATUS status = BCryptEncrypt(hKey, nullptr, 0, &authInfo,
+            nullptr, 0, nullptr, 0, &written, 0);
+        if (status != 0)
+            return fail(status_text(L"BCryptEncrypt(AES-GCM empty payload)", status));
+        if (written != 0)
+            return fail(L"BCryptEncrypt(AES-GCM empty payload) returned an unexpected ciphertext length.");
+    } else {
+        ULONG cipherLength = 0;
+        NTSTATUS status = BCryptEncrypt(hKey,
+            const_cast<PUCHAR>(plaintext.data()),
+            static_cast<ULONG>(plaintext.size()),
+            &authInfo, nullptr, 0, nullptr, 0, &cipherLength, 0);
+        if (status != 0 && status != STATUS_BUFFER_TOO_SMALL)
+            return fail(status_text(L"BCryptEncrypt(AES-GCM size query)", status));
+        if (cipherLength == 0)
+            return fail(L"BCryptEncrypt(AES-GCM size query) returned an empty output length.");
 
-    out_cipher.assign(cipherLength, 0);
-    ULONG written = 0;
-    status = BCryptEncrypt(hKey,
-        const_cast<PUCHAR>(plaintext.data()),
-        static_cast<ULONG>(plaintext.size()),
-        &authInfo, nullptr, 0, out_cipher.data(),
-        static_cast<ULONG>(out_cipher.size()), &written, 0);
-    if (status != 0)
-        return fail(status_text(L"BCryptEncrypt(AES-GCM)", status));
-    if (written != cipherLength)
-        return fail(L"BCryptEncrypt(AES-GCM) returned an unexpected ciphertext length.");
+        out_cipher.assign(cipherLength, 0);
+        ULONG written = 0;
+        status = BCryptEncrypt(hKey,
+            const_cast<PUCHAR>(plaintext.data()),
+            static_cast<ULONG>(plaintext.size()),
+            &authInfo, nullptr, 0, out_cipher.data(),
+            static_cast<ULONG>(out_cipher.size()), &written, 0);
+        if (status != 0)
+            return fail(status_text(L"BCryptEncrypt(AES-GCM)", status));
+        if (written != cipherLength)
+            return fail(L"BCryptEncrypt(AES-GCM) returned an unexpected ciphertext length.");
+    }
 
     out_cipher.insert(out_cipher.end(), tag.begin(), tag.end());
     secure_clear(tag);
@@ -219,6 +230,21 @@ bool GcmCtx::decrypt(const std::vector<uint8_t>& nonce,
     authInfo.cbNonce = static_cast<ULONG>(nonce.size());
     authInfo.pbTag = tag.data();
     authInfo.cbTag = static_cast<ULONG>(tag.size());
+
+    if (cipherLength == 0) {
+        // With authenticated modes CNG accepts NULL input + NULL output to verify
+        // the tag of a zero-length payload. This keeps the empty-password case
+        // authenticated without relying on a possibly-null empty-vector buffer.
+        ULONG written = 0;
+        NTSTATUS status = BCryptDecrypt(hKey, nullptr, 0, &authInfo,
+            nullptr, 0, nullptr, 0, &written, 0);
+        if (status != 0)
+            return fail(status_text(L"BCryptDecrypt(AES-GCM empty payload authentication)", status));
+        if (written != 0)
+            return fail(L"BCryptDecrypt(AES-GCM empty payload) returned an unexpected plaintext length.");
+        lastError.clear();
+        return true;
+    }
 
     ULONG plainLength = 0;
     NTSTATUS status = BCryptDecrypt(hKey,
