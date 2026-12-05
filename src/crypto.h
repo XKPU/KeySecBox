@@ -1,7 +1,6 @@
 ﻿// SPDX-FileCopyrightText: 2026 K_PU
 // SPDX-License-Identifier: AGPL-3.0-or-later
 #pragma once
-#include <windows.h>
 #include <string>
 #include <vector>
 #include <cstdint>
@@ -18,7 +17,7 @@ bool derive_key(const std::wstring& password, const std::vector<uint8_t>& salt,
 
 // BCryptGenRandom-compatible callback. Kept in the internal crypto header so retry
 // behavior can be tested with a deterministic provider without touching the OS RNG.
-using RandomFillFunction = long (WINAPI *)(void*, unsigned char*, unsigned long, unsigned long);
+using RandomFillFunction = long (__stdcall *)(void*, unsigned char*, unsigned long, unsigned long);
 
 // Bounded retry helper. Returns false with a detailed NTSTATUS message after exhaustion.
 bool random_bytes_with_provider(std::vector<uint8_t>& out, size_t n,
@@ -48,7 +47,7 @@ struct GcmCtx {
     GcmCtx& operator=(const GcmCtx&) = delete;
     // 移动语义：移交 BCrypt 句柄所有权，避免双释放
     GcmCtx(GcmCtx&& o) noexcept : alg(o.alg), key(o.key), objLen(o.objLen),
-        obj(std::move(o.obj)), keyBlob(std::move(o.keyBlob)), valid(o.valid)
+        obj(std::move(o.obj)), keyBlob(std::move(o.keyBlob)), valid(o.valid), lastError(std::move(o.lastError))
     {
         o.alg = nullptr; o.key = nullptr; o.objLen = 0; o.valid = false;
     }
