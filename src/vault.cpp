@@ -557,12 +557,12 @@ KSBOX_API int ksbx_verify_password(ksbx_store* s, const wchar_t* masterPwd)
     std::vector<uint8_t> tmpKey(32, 0);
     std::wstring detail;
     if (!ksbx::crypto::derive_key(masterPwd, s->salt, s->iterations, tmpKey, &detail)) {
-        SecureZeroMemory(tmpKey.data(), tmpKey.size());
+        if (!tmpKey.empty()) SecureZeroMemory(tmpKey.data(), tmpKey.size());
         s->lastError = L"Checking the master password failed during key derivation: " + detail;
         return KSBOX_ERR_IO;
     }
     const bool ok = (tmpKey == s->key);
-    SecureZeroMemory(tmpKey.data(), tmpKey.size());
+    if (!tmpKey.empty()) SecureZeroMemory(tmpKey.data(), tmpKey.size());
     return ok ? KSBOX_OK : KSBOX_ERR_WRONG_PASSWORD;
 }
 
@@ -954,12 +954,12 @@ static bool hidden_password_ok(const HiddenItem& it, const wchar_t* pwd,
     std::wstring detail;
     if (!ksbx::crypto::derive_key(std::wstring(pwd), it.salt,
                                   PBKDF2_ITERATIONS, key, &detail)) {
-        SecureZeroMemory(key.data(), key.size());
+        if (!key.empty()) SecureZeroMemory(key.data(), key.size());
         if (error) *error = detail;
         return false;
     }
     const bool ok = bytes_equal_ct(key, it.verifier);
-    SecureZeroMemory(key.data(), key.size());
+    if (!key.empty()) SecureZeroMemory(key.data(), key.size());
     return ok;
 }
 
@@ -1061,7 +1061,7 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
         }
         std::vector<uint8_t> key;
         if (!ksbx::crypto::derive_key(np, newSalt, PBKDF2_ITERATIONS, key, &detail)) {
-            SecureZeroMemory(key.data(), key.size());
+            if (!key.empty()) SecureZeroMemory(key.data(), key.size());
             s->lastError = L"Deriving the hidden-item password verifier failed: " + detail;
             return KSBOX_ERR_IO;
         }
