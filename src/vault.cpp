@@ -1143,15 +1143,27 @@ KSBOX_API wchar_t* ksbx_search(ksbx_store* s, const wchar_t* keyword)
 KSBOX_API int ksbx_save(ksbx_store* s)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     if (s->legacyMode) return KSBOX_ERR_GENERIC; // 只读旧版库不可保存
+
+    auto io_failure = [&](const wchar_t* detail) {
+        if (s->lastError.empty()) s->lastError = detail;
+        return KSBOX_ERR_IO;
+    };
+
     if (s->metaDirty) {
-        if (!write_cats(*s)) return KSBOX_ERR_IO;
-        if (!write_map(*s)) return KSBOX_ERR_IO;
+        if (!write_cats(*s))
+            return io_failure(L"Saving category metadata failed. Check file permissions and available disk space.");
+        if (!write_map(*s))
+            return io_failure(L"Saving category order metadata failed. Check file permissions and available disk space.");
         s->metaDirty = false;
     }
-    if (!write_entries(*s)) return KSBOX_ERR_IO;
-    if (!write_recovery(*s)) return KSBOX_ERR_IO;
-    if (!write_hidden(*s)) return KSBOX_ERR_IO;
+    if (!write_entries(*s))
+        return io_failure(L"Saving password entries failed. Check file permissions and available disk space.");
+    if (!write_recovery(*s))
+        return io_failure(L"Saving recovery keys failed. Check file permissions and available disk space.");
+    if (!write_hidden(*s))
+        return io_failure(L"Saving hidden-item metadata failed. Check file permissions and available disk space.");
     diag_log(*s, "save: OK");
     return KSBOX_OK;
 }
@@ -1166,9 +1178,13 @@ KSBOX_API int ksbx_get_diagnostics(ksbx_store* s, int* outEnabled)
 KSBOX_API int ksbx_set_diagnostics(ksbx_store* s, int enabled)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     s->diag = enabled != 0;
     // 开关写入 <base>.prefs，下次 open 后立即生效
-    if (!write_prefs(*s)) return KSBOX_ERR_IO;
+    if (!write_prefs(*s)) {
+        s->lastError = L"Saving diagnostics preferences failed. Check file permissions and available disk space.";
+        return KSBOX_ERR_IO;
+    }
     diag_log(*s, "set_diagnostics: enabled=%d", s->diag ? 1 : 0);
     return KSBOX_OK;
 }
