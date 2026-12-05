@@ -57,16 +57,27 @@ bool encrypt_blob(ksbx_store& s, const std::string& plain,
                   std::vector<uint8_t>& out_nonce, std::vector<uint8_t>& out_blob)
 {
     std::vector<uint8_t> p(plain.begin(), plain.end());
-    return s.gcm.encrypt(p, out_nonce, out_blob);
+    std::wstring detail;
+    const bool ok = s.gcm.encrypt(p, out_nonce, out_blob, &detail);
+    if (!p.empty()) SecureZeroMemory(p.data(), p.size());
+    if (!ok) {
+        s.lastError = L"Encrypting protected vault data failed: " + detail;
+        return false;
+    }
+    s.lastError.clear();
+    return true;
 }
 
 bool decrypt_blob(ksbx_store& s, const std::vector<uint8_t>& nonce,
                   const std::vector<uint8_t>& blob, std::string& out_plain)
 {
     std::vector<uint8_t> plain;
-    if (!s.gcm.decrypt(nonce, blob, plain)) return false;
+    if (!s.gcm.decrypt(nonce, blob, plain)) {
+        s.lastError = L"Decrypting protected vault data failed: " + s.gcm.last_error();
+        return false;
+    }
     out_plain.assign(plain.begin(), plain.end());
-    std::fill(plain.begin(), plain.end(), 0); // 抹除瞬态明文
+    if (!plain.empty()) SecureZeroMemory(plain.data(), plain.size()); // wipe transient plaintext
     return true;
 }
 
@@ -75,15 +86,21 @@ bool decrypt_blob(ksbx_store& s, const std::vector<uint8_t>& nonce,
 bool derive_for_store(ksbx_store& s, const std::wstring& masterPwd)
 {
     std::vector<uint8_t> tmpKey(32, 0);
-    if (!ksbx::crypto::derive_key(masterPwd, s.salt, s.iterations, tmpKey)) return false;
-    ksbx::crypto::GcmCtx tmpGcm;
-    if (!tmpGcm.init(tmpKey)) {
-        std::fill(tmpKey.begin(), tmpKey.end(), 0); // 抹除瞬态密钥
+    std::wstring detail;
+    if (!ksbx::crypto::derive_key(masterPwd, s.salt, s.iterations, tmpKey, &detail)) {
+        s.lastError = L"Deriving the vault encryption key failed: " + detail;
         return false;
     }
-    std::fill(s.key.begin(), s.key.end(), 0);
+    ksbx::crypto::GcmCtx tmpGcm;
+    if (!tmpGcm.init(tmpKey, &detail)) {
+        if (!tmpKey.empty()) SecureZeroMemory(tmpKey.data(), tmpKey.size());
+        s.lastError = L"Initializing AES-256-GCM failed: " + detail;
+        return false;
+    }
+    if (!s.key.empty()) SecureZeroMemory(s.key.data(), s.key.size());
     s.key = std::move(tmpKey);
     s.gcm = std::move(tmpGcm);
+    s.lastError.clear();
     return true;
 }
 

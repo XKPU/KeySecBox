@@ -244,11 +244,14 @@ namespace KeySecBox
 
         #region 解锁
 
-        private static void Trace(string msg)
+        private string StoreFailure(string action, int code)
         {
-            if (!AppPaths.TraceEnabled) return; // 仅诊断模式下记录
-            try { File.AppendAllText(AppPaths.TraceLog, $"[{DateTime.Now:HH:mm:ss.fff}] {msg}\n"); } catch { }
+            string detail = _store.LastError;
+            if (!string.IsNullOrWhiteSpace(detail)) Trace($"{action}失败（错误码 {code}）：{detail}");
+            return $"{action}失败（错误码 {code}）。";
         }
+
+        private static void Trace(string msg) => AppDiagnostics.Trace(msg);
 
         private async Task InitializeAsync()
         {
@@ -339,7 +342,7 @@ namespace KeySecBox
                     // 复用同一对话框重开，错误提示需在 ShowAsync 之前设置
                     dlg.ShowError(rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
                         ? "密码错误，请重试。"
-                        : $"打开保险库失败（错误码 {rc}）。");
+                        : StoreFailure("打开保险库", rc));
                 }
 
                 LoadCategories();
@@ -514,7 +517,7 @@ namespace KeySecBox
                 }
                 dlg.ShowError(rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
                     ? "密码错误，请重试。"
-                    : $"打开保险库失败（错误码 {rc}）。");
+                    : StoreFailure("打开保险库", rc));
             }
 
             LoadCategories();
@@ -751,14 +754,14 @@ namespace KeySecBox
             }
             if (rc != NativeMethods.KSBOX_OK)
             {
-                await ShowError($"保存排序失败（错误码 {rc}）。");
+                await ShowError(StoreFailure("保存排序", (int)rc));
                 return;
             }
             int svc = _store.Save();
             ExitCategorySortMode();
             ReloadCategoriesKeepScope();
             if (svc != NativeMethods.KSBOX_OK)
-                await ShowError($"排序已生效，但保存失败（错误码 {svc}），重启后可能丢失。");
+                await ShowError(StoreFailure("排序已生效，但保存", svc) + "重启后可能丢失。");
         }
 
         // 取消：不写回 store，直接按原顺序刷新
@@ -1138,9 +1141,9 @@ namespace KeySecBox
                     LoadCategories(); // 对话框内可能新建了分类
                     RefreshEntryListWithIntro(); // 新条目左侧淡入
                     if (svc != NativeMethods.KSBOX_OK)
-                        await ShowError($"条目已加入内存，但保存失败（错误码 {svc}），重启后可能丢失。");
+                        await ShowError(StoreFailure("条目已加入内存，但保存", svc) + "重启后可能丢失。");
                 }
-                else await ShowError($"新增失败（错误码 {rc}）。");
+                else await ShowError(StoreFailure("新增", (int)rc));
             }
         }
 
@@ -1279,9 +1282,9 @@ namespace KeySecBox
                     LoadCategories();
                     RefreshEntryList();
                     if (svc != NativeMethods.KSBOX_OK)
-                        await ShowError($"条目已更新，但保存失败（错误码 {svc}），重启后可能丢失。");
+                        await ShowError(StoreFailure("条目已更新，但保存", svc) + "重启后可能丢失。");
                 }
-                else await ShowError($"保存失败（错误码 {rc}）。");
+                else await ShowError(StoreFailure("保存", (int)rc));
             }
         }
 

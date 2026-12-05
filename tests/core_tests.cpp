@@ -300,6 +300,18 @@ void test_entries()
     catJson = take(ksbx_query_category(st, a));
     CHECK(pos_of(catJson, id_token(id3)) < pos_of(catJson, id_token(id1)));
     CHECK_RC(ksbx_move_entry(st, id3, 4242, 0), KSBOX_ERR_NOT_FOUND);
+
+    // Empty entry passwords are valid data: save, reopen, and decrypt them intact.
+    const long long emptyPasswordId = ksbx_add_entry(
+        st, catsA.c_str(), L"no-password", L"", L"empty password is intentional");
+    CHECK(emptyPasswordId > 0);
+    CHECK_RC(ksbx_save(st), KSBOX_OK);
+    std::wstring emptyPasswordEntry = take(ksbx_get_entry(st, emptyPasswordId));
+    CHECK(contains(emptyPasswordEntry, L"\"password\":\"\""));
+    CHECK_RC(ksbx_lock(st), KSBOX_OK);
+    CHECK_RC(ksbx_open(st, v.base.c_str(), L"master"), KSBOX_OK);
+    emptyPasswordEntry = take(ksbx_get_entry(st, emptyPasswordId));
+    CHECK(contains(emptyPasswordEntry, L"\"password\":\"\""));
 }
 
 void test_all_view_pins()

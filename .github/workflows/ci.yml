@@ -51,7 +51,7 @@ jobs:
                 case "$f" in
                   .github/workflows/ci.yml) core=true; ui=true ;;
                   src/ui/*|tests/ui.tests/*|version.txt) ui=true ;;
-                  src/*|tests/core_tests.cpp|tests/CMakeLists.txt|\
+                  src/*|tests/core_tests.cpp|tests/crypto_tests.cpp|tests/CMakeLists.txt|\
                   CMakeLists.txt|CMakePresets.json|build_amd64.bat|\
                   KeySecBox.sln|KeySecBox.DLL.vcxproj) core=true ;;
                 esac
@@ -79,7 +79,7 @@ jobs:
         run: cmake -S . -B build -A x64 -DCMAKE_SUPPRESS_REGENERATION=ON
 
       - name: Build core + tests
-        run: cmake --build build --config ${{ matrix.config }} --target ksbox_tests
+        run: cmake --build build --config ${{ matrix.config }} --target ksbox_tests ksbox_crypto_tests
 
       - name: Run core tests
         run: ctest --test-dir build -C ${{ matrix.config }} --output-on-failure

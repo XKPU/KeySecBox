@@ -382,6 +382,7 @@ static void set_paths(ksbx_store& s, const std::wstring& base)
 KSBOX_API int ksbx_open(ksbx_store* s, const wchar_t* file, const wchar_t* masterPwd)
 {
     if (!s || !file || !masterPwd) return KSBOX_ERR_GENERIC;
+    s->lastError.clear();
     set_paths(*s, file);
 
     // 自动验证库版本。
@@ -397,6 +398,7 @@ KSBOX_API int ksbx_open(ksbx_store* s, const wchar_t* file, const wchar_t* maste
     if (!load_master(*s)) return KSBOX_ERR_IO;
     if (!derive_for_store(*s, masterPwd)) return KSBOX_ERR_IO;
     if (!verify_password(*s)) {
+        s->lastError.clear();
         diag_log(*s, "open: WRONG_PASSWORD");
         return KSBOX_ERR_WRONG_PASSWORD;
     }
@@ -415,10 +417,16 @@ KSBOX_API int ksbx_open(ksbx_store* s, const wchar_t* file, const wchar_t* maste
 KSBOX_API int ksbx_setup(ksbx_store* s, const wchar_t* file, const wchar_t* masterPwd)
 {
     if (!s || !file || !masterPwd || masterPwd[0] == L'\0') return KSBOX_ERR_GENERIC;
+    s->lastError.clear();
     if (file_exists(path_with_ext(file, L".master"))) return KSBOX_ERR_GENERIC; // 已存在新版库
     set_paths(*s, file);
 
-    ksbx::crypto::random_bytes(s->salt, 16);
+    std::wstring rngError;
+    if (!ksbx::crypto::random_bytes(s->salt, 16, &rngError)) {
+        s->lastError = L"Creating the vault salt failed: " + rngError;
+        diag_log(*s, "setup: RNG failure");
+        return KSBOX_ERR_IO;
+    }
     s->iterations = PBKDF2_ITERATIONS;
     s->categories.clear();
     s->catIndex.clear();
@@ -454,6 +462,7 @@ KSBOX_API int ksbx_setup(ksbx_store* s, const wchar_t* file, const wchar_t* mast
     emptyHdr.insert(emptyHdr.end(), MAGIC_ENTRIES, MAGIC_ENTRIES + 4);
     put_u32(emptyHdr, 1);
     if (!atomic_write_file(s->entriesPath, emptyHdr)) return KSBOX_ERR_IO;
+    s->lastError.clear();
     diag_log(*s, "setup: OK");
     return KSBOX_OK;
 }
@@ -544,16 +553,23 @@ KSBOX_API int ksbx_verify_password(ksbx_store* s, const wchar_t* masterPwd)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
     if (!masterPwd || masterPwd[0] == L'\0') return KSBOX_ERR_GENERIC;
+    s->lastError.clear();
     std::vector<uint8_t> tmpKey(32, 0);
-    if (!ksbx::crypto::derive_key(masterPwd, s->salt, s->iterations, tmpKey)) return KSBOX_ERR_IO;
-    bool ok = (tmpKey == s->key);
-    std::fill(tmpKey.begin(), tmpKey.end(), 0);
+    std::wstring detail;
+    if (!ksbx::crypto::derive_key(masterPwd, s->salt, s->iterations, tmpKey, &detail)) {
+        if (!tmpKey.empty()) SecureZeroMemory(tmpKey.data(), tmpKey.size());
+        s->lastError = L"Checking the master password failed during key derivation: " + detail;
+        return KSBOX_ERR_IO;
+    }
+    const bool ok = (tmpKey == s->key);
+    if (!tmpKey.empty()) SecureZeroMemory(tmpKey.data(), tmpKey.size());
     return ok ? KSBOX_OK : KSBOX_ERR_WRONG_PASSWORD;
 }
 
 KSBOX_API int ksbx_change_password(ksbx_store* s, const wchar_t* newMasterPwd)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     if (s->legacyMode) return KSBOX_ERR_GENERIC; // 只读旧版库禁止改密
     if (!newMasterPwd || newMasterPwd[0] == L'\0') return KSBOX_ERR_GENERIC;
 
@@ -579,8 +595,14 @@ KSBOX_API int ksbx_change_password(ksbx_store* s, const wchar_t* newMasterPwd)
     std::vector<uint8_t> bakHidden;
     bool hadHidden = read_file_bytes(s->hiddenPath, bakHidden); // 隐藏文件整篇加密，必须随密钥重写
 
-    // 切换会话到新密钥
-    ksbx::crypto::random_bytes(s->salt, 16);
+    // Generate the new salt before changing any live key state.
+    std::vector<uint8_t> newSalt;
+    std::wstring rngError;
+    if (!ksbx::crypto::random_bytes(newSalt, 16, &rngError)) {
+        s->lastError = L"Changing the master password failed while generating a new salt: " + rngError;
+        return KSBOX_ERR_IO;
+    }
+    s->salt = std::move(newSalt);
     if (!derive_for_store(*s, newMasterPwd)) {
         s->salt = oldSalt;
         return KSBOX_ERR_IO;
@@ -595,11 +617,14 @@ KSBOX_API int ksbx_change_password(ksbx_store* s, const wchar_t* newMasterPwd)
     bool okR = okH && write_recovery(*s);
     bool okM = okR && write_master(*s);
     if (okM) {
+        s->lastError.clear();
         diag_log(*s, "change_password: OK entries=%zu hidden=%zu",
                  s->metas.size(), s->hiddenItems.size());
         return KSBOX_OK;
     }
 
+    // Keep the original failure detail while restoring the previous vault state.
+    const std::wstring operationError = s->lastError;
     // 回滚
     if (okE) atomic_write_file(s->entriesPath, bakEntries);   // 磁盘被新 key 覆盖的恢复
     if (okH) {
@@ -617,6 +642,9 @@ KSBOX_API int ksbx_change_password(ksbx_store* s, const wchar_t* newMasterPwd)
     load_entries(*s);      // 从（恢复后的）磁盘重载索引与明文账号/备注
     load_recovery(*s);
     load_hidden(*s);
+    s->lastError = operationError.empty()
+        ? L"Changing the master password failed while rewriting vault files. The previous password and data were restored where possible."
+        : operationError + L" The password change was rolled back.";
     diag_log(*s, "change_password: FAILED, rolled back (okE=%d okH=%d okR=%d okM=%d)",
              okE, okH, okR, okM);
     return KSBOX_ERR_IO;
@@ -916,14 +944,22 @@ static bool bytes_equal_ct(const std::vector<uint8_t>& a, const std::vector<uint
 }
 
 // 未设置单独密码的记录一律放行
-static bool hidden_password_ok(const HiddenItem& it, const wchar_t* pwd)
+static bool hidden_password_ok(const HiddenItem& it, const wchar_t* pwd,
+                                std::wstring* error = nullptr)
 {
+    if (error) error->clear();
     if (it.verifier.empty()) return true;
     if (!pwd || !*pwd) return false;
     std::vector<uint8_t> key(32, 0);
-    bool ok = ksbx::crypto::derive_key(std::wstring(pwd), it.salt, PBKDF2_ITERATIONS, key)
-              && bytes_equal_ct(key, it.verifier);
-    std::fill(key.begin(), key.end(), 0);
+    std::wstring detail;
+    if (!ksbx::crypto::derive_key(std::wstring(pwd), it.salt,
+                                  PBKDF2_ITERATIONS, key, &detail)) {
+        if (!key.empty()) SecureZeroMemory(key.data(), key.size());
+        if (error) *error = detail;
+        return false;
+    }
+    const bool ok = bytes_equal_ct(key, it.verifier);
+    if (!key.empty()) SecureZeroMemory(key.data(), key.size());
     return ok;
 }
 
@@ -993,10 +1029,19 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
                                        const wchar_t* oldPassword, const wchar_t* newPassword)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     HiddenItem* it = find_hidden(s, path);
     if (!it) return KSBOX_ERR_NOT_FOUND;
-    if (!it->verifier.empty() && !hidden_password_ok(*it, oldPassword))
-        return KSBOX_ERR_WRONG_PASSWORD;
+    if (!it->verifier.empty()) {
+        std::wstring verifyError;
+        if (!hidden_password_ok(*it, oldPassword, &verifyError)) {
+            if (!verifyError.empty()) {
+                s->lastError = L"Verifying the current hidden-item password failed: " + verifyError;
+                return KSBOX_ERR_IO;
+            }
+            return KSBOX_ERR_WRONG_PASSWORD;
+        }
+    }
 
     std::wstring np = newPassword ? newPassword : L"";
     if (np.empty()) {
@@ -1006,14 +1051,26 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
         it->verifier.clear();
         diag_log(*s, "hidden_set_password: cleared");
     } else {
-        ksbx::crypto::random_bytes(it->salt, 16);
-        std::vector<uint8_t> key(32, 0);
-        if (!ksbx::crypto::derive_key(np, it->salt, PBKDF2_ITERATIONS, key))
+        // Stage both salt and verifier locally. A failed RNG/KDF attempt must not
+        // invalidate an existing item password by replacing only its salt.
+        std::vector<uint8_t> newSalt;
+        std::wstring detail;
+        if (!ksbx::crypto::random_bytes(newSalt, 16, &detail)) {
+            s->lastError = L"Setting the hidden-item password failed while generating a salt: " + detail;
             return KSBOX_ERR_IO;
+        }
+        std::vector<uint8_t> key;
+        if (!ksbx::crypto::derive_key(np, newSalt, PBKDF2_ITERATIONS, key, &detail)) {
+            if (!key.empty()) SecureZeroMemory(key.data(), key.size());
+            s->lastError = L"Deriving the hidden-item password verifier failed: " + detail;
+            return KSBOX_ERR_IO;
+        }
+        it->salt = std::move(newSalt);
         it->verifier = std::move(key);
         diag_log(*s, "hidden_set_password: OK");
     }
     s->hiddenDirty = true;
+    s->lastError.clear();
     return KSBOX_OK;
 }
 
@@ -1021,9 +1078,16 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
 KSBOX_API int ksbx_hidden_check_password(ksbx_store* s, const wchar_t* path, const wchar_t* password)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     HiddenItem* it = find_hidden(s, path);
     if (!it) return KSBOX_ERR_NOT_FOUND;
-    return hidden_password_ok(*it, password) ? KSBOX_OK : KSBOX_ERR_WRONG_PASSWORD;
+    std::wstring detail;
+    if (hidden_password_ok(*it, password, &detail)) return KSBOX_OK;
+    if (!detail.empty()) {
+        s->lastError = L"Verifying the hidden-item password failed: " + detail;
+        return KSBOX_ERR_IO;
+    }
+    return KSBOX_ERR_WRONG_PASSWORD;
 }
 
 #pragma endregion
@@ -1079,15 +1143,27 @@ KSBOX_API wchar_t* ksbx_search(ksbx_store* s, const wchar_t* keyword)
 KSBOX_API int ksbx_save(ksbx_store* s)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     if (s->legacyMode) return KSBOX_ERR_GENERIC; // 只读旧版库不可保存
+
+    auto io_failure = [&](const wchar_t* detail) {
+        if (s->lastError.empty()) s->lastError = detail;
+        return KSBOX_ERR_IO;
+    };
+
     if (s->metaDirty) {
-        if (!write_cats(*s)) return KSBOX_ERR_IO;
-        if (!write_map(*s)) return KSBOX_ERR_IO;
+        if (!write_cats(*s))
+            return io_failure(L"Saving category metadata failed. Check file permissions and available disk space.");
+        if (!write_map(*s))
+            return io_failure(L"Saving category order metadata failed. Check file permissions and available disk space.");
         s->metaDirty = false;
     }
-    if (!write_entries(*s)) return KSBOX_ERR_IO;
-    if (!write_recovery(*s)) return KSBOX_ERR_IO;
-    if (!write_hidden(*s)) return KSBOX_ERR_IO;
+    if (!write_entries(*s))
+        return io_failure(L"Saving password entries failed. Check file permissions and available disk space.");
+    if (!write_recovery(*s))
+        return io_failure(L"Saving recovery keys failed. Check file permissions and available disk space.");
+    if (!write_hidden(*s))
+        return io_failure(L"Saving hidden-item metadata failed. Check file permissions and available disk space.");
     diag_log(*s, "save: OK");
     return KSBOX_OK;
 }
@@ -1102,14 +1178,28 @@ KSBOX_API int ksbx_get_diagnostics(ksbx_store* s, int* outEnabled)
 KSBOX_API int ksbx_set_diagnostics(ksbx_store* s, int enabled)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     s->diag = enabled != 0;
     // 开关写入 <base>.prefs，下次 open 后立即生效
-    if (!write_prefs(*s)) return KSBOX_ERR_IO;
+    if (!write_prefs(*s)) {
+        s->lastError = L"Saving diagnostics preferences failed. Check file permissions and available disk space.";
+        return KSBOX_ERR_IO;
+    }
     diag_log(*s, "set_diagnostics: enabled=%d", s->diag ? 1 : 0);
     return KSBOX_OK;
 }
 
 #pragma endregion
+
+KSBOX_API wchar_t* ksbx_get_last_error(ksbx_store* s)
+{
+    const wchar_t* message = s ? s->lastError.c_str() : L"Invalid KeySecBox store handle.";
+    const size_t length = wcslen(message) + 1;
+    auto* copy = static_cast<wchar_t*>(std::malloc(length * sizeof(wchar_t)));
+    if (!copy) return nullptr;
+    wcscpy_s(copy, length, message);
+    return copy;
+}
 
 KSBOX_API void ksbx_free(void* ptr)
 {

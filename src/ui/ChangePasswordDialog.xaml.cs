@@ -137,6 +137,8 @@ public sealed partial class ChangePasswordDialog : ContentDialog
             Hide();
             return true;
         }
+        string detail = store.LastError;
+        if (!string.IsNullOrWhiteSpace(detail)) AppDiagnostics.Trace($"修改密码失败（错误码 {rc}）：{detail}");
         ErrorText.Text = rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
             ? "旧密码不正确，无法修改。"
             : $"修改密码失败（错误码 {rc}）。";

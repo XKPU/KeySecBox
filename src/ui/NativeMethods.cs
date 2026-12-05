@@ -133,6 +133,9 @@ internal static class NativeMethods
     private static extern int ksbx_set_diagnostics(IntPtr s, int enabled);
 
     [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr ksbx_get_last_error(IntPtr s);
+
+    [DllImport(DllName, CallingConvention = CallingConvention.Cdecl)]
     private static extern void ksbx_free(IntPtr ptr);
 
     #endregion
@@ -250,6 +253,8 @@ internal static class NativeMethods
         }
 
         public int SetDiagnostics(bool enabled) => ksbx_set_diagnostics(_handle, enabled ? 1 : 0);
+
+        public string LastError => PtrToString(ksbx_get_last_error(_handle)) ?? string.Empty;
 
         private static List<Entry> DeserializeEntries(string? json)
         {
