@@ -553,10 +553,16 @@ KSBOX_API int ksbx_verify_password(ksbx_store* s, const wchar_t* masterPwd)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
     if (!masterPwd || masterPwd[0] == L'\0') return KSBOX_ERR_GENERIC;
+    s->lastError.clear();
     std::vector<uint8_t> tmpKey(32, 0);
-    if (!ksbx::crypto::derive_key(masterPwd, s->salt, s->iterations, tmpKey)) return KSBOX_ERR_IO;
-    bool ok = (tmpKey == s->key);
-    std::fill(tmpKey.begin(), tmpKey.end(), 0);
+    std::wstring detail;
+    if (!ksbx::crypto::derive_key(masterPwd, s->salt, s->iterations, tmpKey, &detail)) {
+        SecureZeroMemory(tmpKey.data(), tmpKey.size());
+        s->lastError = L"Checking the master password failed during key derivation: " + detail;
+        return KSBOX_ERR_IO;
+    }
+    const bool ok = (tmpKey == s->key);
+    SecureZeroMemory(tmpKey.data(), tmpKey.size());
     return ok ? KSBOX_OK : KSBOX_ERR_WRONG_PASSWORD;
 }
 
@@ -938,14 +944,22 @@ static bool bytes_equal_ct(const std::vector<uint8_t>& a, const std::vector<uint
 }
 
 // 未设置单独密码的记录一律放行
-static bool hidden_password_ok(const HiddenItem& it, const wchar_t* pwd)
+static bool hidden_password_ok(const HiddenItem& it, const wchar_t* pwd,
+                                std::wstring* error = nullptr)
 {
+    if (error) error->clear();
     if (it.verifier.empty()) return true;
     if (!pwd || !*pwd) return false;
     std::vector<uint8_t> key(32, 0);
-    bool ok = ksbx::crypto::derive_key(std::wstring(pwd), it.salt, PBKDF2_ITERATIONS, key)
-              && bytes_equal_ct(key, it.verifier);
-    std::fill(key.begin(), key.end(), 0);
+    std::wstring detail;
+    if (!ksbx::crypto::derive_key(std::wstring(pwd), it.salt,
+                                  PBKDF2_ITERATIONS, key, &detail)) {
+        SecureZeroMemory(key.data(), key.size());
+        if (error) *error = detail;
+        return false;
+    }
+    const bool ok = bytes_equal_ct(key, it.verifier);
+    SecureZeroMemory(key.data(), key.size());
     return ok;
 }
 
@@ -1018,8 +1032,16 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
     s->lastError.clear();
     HiddenItem* it = find_hidden(s, path);
     if (!it) return KSBOX_ERR_NOT_FOUND;
-    if (!it->verifier.empty() && !hidden_password_ok(*it, oldPassword))
-        return KSBOX_ERR_WRONG_PASSWORD;
+    if (!it->verifier.empty()) {
+        std::wstring verifyError;
+        if (!hidden_password_ok(*it, oldPassword, &verifyError)) {
+            if (!verifyError.empty()) {
+                s->lastError = L"Verifying the current hidden-item password failed: " + verifyError;
+                return KSBOX_ERR_IO;
+            }
+            return KSBOX_ERR_WRONG_PASSWORD;
+        }
+    }
 
     std::wstring np = newPassword ? newPassword : L"";
     if (np.empty()) {
@@ -1056,9 +1078,16 @@ KSBOX_API int ksbx_hidden_set_password(ksbx_store* s, const wchar_t* path,
 KSBOX_API int ksbx_hidden_check_password(ksbx_store* s, const wchar_t* path, const wchar_t* password)
 {
     if (!s || !s->unlocked) return KSBOX_ERR_NOT_UNLOCKED;
+    s->lastError.clear();
     HiddenItem* it = find_hidden(s, path);
     if (!it) return KSBOX_ERR_NOT_FOUND;
-    return hidden_password_ok(*it, password) ? KSBOX_OK : KSBOX_ERR_WRONG_PASSWORD;
+    std::wstring detail;
+    if (hidden_password_ok(*it, password, &detail)) return KSBOX_OK;
+    if (!detail.empty()) {
+        s->lastError = L"Verifying the hidden-item password failed: " + detail;
+        return KSBOX_ERR_IO;
+    }
+    return KSBOX_ERR_WRONG_PASSWORD;
 }
 
 #pragma endregion
