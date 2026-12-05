@@ -139,14 +139,18 @@ void test_aes_gcm_empty_payload_round_trip()
           "AES-GCM authenticates and decrypts an empty payload");
     check(recovered.empty(), "empty-payload round trip returns an empty plaintext");
 
-    ciphertext.back() ^= 0x01;
-    recovered.assign(1, 0xCC);
-    check(!context.decrypt(nonce, ciphertext, recovered),
-          "AES-GCM rejects a modified tag for an empty payload");
-    check(recovered.empty(),
-          "failed empty-payload authentication exposes no plaintext");
-    check(!context.last_error().empty(),
-          "empty-payload authentication failure retains a diagnostic");
+    if (ciphertext.size() == 16) {
+        ciphertext.back() ^= 0x01;
+        recovered.assign(1, 0xCC);
+        check(!context.decrypt(nonce, ciphertext, recovered),
+              "AES-GCM rejects a modified tag for an empty payload");
+        check(recovered.empty(),
+              "failed empty-payload authentication exposes no plaintext");
+        check(!context.last_error().empty(),
+              "empty-payload authentication failure retains a diagnostic");
+    } else {
+        check(false, "empty-payload tamper test requires a tag-only ciphertext");
+    }
 }
 
 void test_pbkdf2_unicode_password()
