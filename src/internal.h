@@ -87,6 +87,7 @@ struct ksbx_store {
     std::wstring hiddenPath;
 
     bool unlocked = false;
+    std::wstring lastError; // Detailed diagnostic for the most recent failed operation.
     bool metaDirty = false;
     bool recoveryDirty = false; // 恢复密钥有未写入变更
 
