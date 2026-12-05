@@ -127,6 +127,9 @@ KSBOX_API int ksbx_save(ksbx_store* s); // 变更后加密写盘（所有写操�
 KSBOX_API int ksbx_get_diagnostics(ksbx_store* s, int* outEnabled);
 KSBOX_API int ksbx_set_diagnostics(ksbx_store* s, int enabled);
 
+// Returns a caller-owned UTF-16 diagnostic string for the most recent failure; release with ksbx_free.
+KSBOX_API wchar_t* ksbx_get_last_error(ksbx_store* s);
+
 #pragma endregion
 
 // 释放本库分配的字符串
