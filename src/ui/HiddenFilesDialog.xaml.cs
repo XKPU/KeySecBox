@@ -167,9 +167,8 @@ public sealed partial class HiddenFilesDialog : ContentDialog
         if (rc != NativeMethods.KSBOX_OK)
         {
             string detail = store.LastError;
-            errors.Add(string.IsNullOrWhiteSpace(detail)
-                ? $"保存失败（错误码 {rc}），重启后记录可能丢失"
-                : $"保存失败（错误码 {rc}）：{detail}，重启后记录可能丢失");
+            if (!string.IsNullOrWhiteSpace(detail)) AppDiagnostics.Trace($"保存隐藏文件记录失败（错误码 {rc}）：{detail}");
+            errors.Add($"保存失败（错误码 {rc}），重启后记录可能丢失");
         }
         Refresh();
     }
@@ -270,9 +269,11 @@ public sealed partial class HiddenFilesDialog : ContentDialog
         if (rc != NativeMethods.KSBOX_OK)
         {
             string detail = store.LastError;
+            if (rc != NativeMethods.KSBOX_ERR_WRONG_PASSWORD && !string.IsNullOrWhiteSpace(detail))
+                AppDiagnostics.Trace($"设置隐藏项密码失败（错误码 {rc}）：{detail}");
             SetStatus("", new[] { rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
                 ? "当前密码错误"
-                : string.IsNullOrWhiteSpace(detail) ? $"保存失败（{rc}）" : $"保存失败（{rc}）：{detail}" });
+                : $"保存失败（错误码 {rc}）" });
             return;
         }
         var errors = new List<string>();
@@ -346,9 +347,8 @@ public sealed partial class HiddenFilesDialog : ContentDialog
             }
 
             string detail = _store?.LastError ?? string.Empty;
-            dlg.ShowError(string.IsNullOrWhiteSpace(detail)
-                ? $"验证失败（错误码 {rc}），请检查系统加密服务后重试。"
-                : $"验证失败（错误码 {rc}）：{detail}");
+            if (!string.IsNullOrWhiteSpace(detail)) AppDiagnostics.Trace($"隐藏项密码校验失败（错误码 {rc}）：{detail}");
+            dlg.ShowError($"验证失败（错误码 {rc}），请检查系统加密服务后重试。");
 
         }
     }

@@ -138,11 +138,10 @@ public sealed partial class ChangePasswordDialog : ContentDialog
             return true;
         }
         string detail = store.LastError;
+        if (!string.IsNullOrWhiteSpace(detail)) AppDiagnostics.Trace($"修改密码失败（错误码 {rc}）：{detail}");
         ErrorText.Text = rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
             ? "旧密码不正确，无法修改。"
-            : string.IsNullOrWhiteSpace(detail)
-                ? $"修改密码失败（错误码 {rc}）。"
-                : $"修改密码失败（错误码 {rc}）：{detail}";
+            : $"修改密码失败（错误码 {rc}）。";
         ErrorText.Visibility = Visibility.Visible;
         return false;
     }

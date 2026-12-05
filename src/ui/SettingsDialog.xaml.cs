@@ -558,12 +558,7 @@ public sealed partial class SettingsDialog : ContentDialog
 
     #region 辅助
 
-    internal static void Trace(string msg)
-    {
-        if (!AppPaths.TraceEnabled) return; // 仅诊断模式下记录
-        try { System.IO.File.AppendAllText(AppPaths.TraceLog, $"[{DateTime.Now:HH:mm:ss.fff}] {msg}\n"); }
-        catch { }
-    }
+    internal static void Trace(string msg) => AppDiagnostics.Trace(msg);
 
     // 同一 XamlRoot 同时只允许一个 ContentDialog：显示子对话框前必须先收起自身。
     private async Task<ContentDialogResult> ShowChildAsync(ContentDialog child)

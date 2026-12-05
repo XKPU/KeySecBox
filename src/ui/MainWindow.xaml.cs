@@ -247,16 +247,11 @@ namespace KeySecBox
         private string StoreFailure(string action, int code)
         {
             string detail = _store.LastError;
-            return string.IsNullOrWhiteSpace(detail)
-                ? $"{action}失败（错误码 {code}）。"
-                : $"{action}失败（错误码 {code}）：{detail}";
+            if (!string.IsNullOrWhiteSpace(detail)) Trace($"{action}失败（错误码 {code}）：{detail}");
+            return $"{action}失败（错误码 {code}）。";
         }
 
-        private static void Trace(string msg)
-        {
-            if (!AppPaths.TraceEnabled) return; // 仅诊断模式下记录
-            try { File.AppendAllText(AppPaths.TraceLog, $"[{DateTime.Now:HH:mm:ss.fff}] {msg}\n"); } catch { }
-        }
+        private static void Trace(string msg) => AppDiagnostics.Trace(msg);
 
         private async Task InitializeAsync()
         {
@@ -766,7 +761,7 @@ namespace KeySecBox
             ExitCategorySortMode();
             ReloadCategoriesKeepScope();
             if (svc != NativeMethods.KSBOX_OK)
-                await ShowError(StoreFailure("排序已生效，但保存失败", svc) + " 重启后可能丢失。");
+                await ShowError(StoreFailure("排序已生效，但保存", svc) + "重启后可能丢失。");
         }
 
         // 取消：不写回 store，直接按原顺序刷新
@@ -1146,7 +1141,7 @@ namespace KeySecBox
                     LoadCategories(); // 对话框内可能新建了分类
                     RefreshEntryListWithIntro(); // 新条目左侧淡入
                     if (svc != NativeMethods.KSBOX_OK)
-                        await ShowError(StoreFailure("条目已加入内存，但保存失败", svc) + " 重启后可能丢失。");
+                        await ShowError(StoreFailure("条目已加入内存，但保存", svc) + "重启后可能丢失。");
                 }
                 else await ShowError(StoreFailure("新增", (int)rc));
             }
@@ -1287,7 +1282,7 @@ namespace KeySecBox
                     LoadCategories();
                     RefreshEntryList();
                     if (svc != NativeMethods.KSBOX_OK)
-                        await ShowError(StoreFailure("条目已更新，但保存失败", svc) + " 重启后可能丢失。");
+                        await ShowError(StoreFailure("条目已更新，但保存", svc) + "重启后可能丢失。");
                 }
                 else await ShowError(StoreFailure("保存", (int)rc));
             }
