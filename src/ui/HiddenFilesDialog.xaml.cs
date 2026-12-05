@@ -233,7 +233,7 @@ public sealed partial class HiddenFilesDialog : ContentDialog
         if (row.HasPassword)
         {
             var verified = await PromptPasswordAsync($"「{row.DisplayName}」已设置单独密码，请先输入当前密码：",
-                p => store.HiddenCheckPassword(row.FullPath, p) == NativeMethods.KSBOX_OK);
+                p => store.HiddenCheckPassword(row.FullPath, p));
             if (verified is null) return;
             oldPassword = verified;
         }
@@ -320,7 +320,7 @@ public sealed partial class HiddenFilesDialog : ContentDialog
     }
 
     // 返回校验通过的密码；取消返回 null。verify 为空表示不校验（仅取值）。
-    private async Task<string?> PromptPasswordAsync(string prompt, Func<string, bool>? verify = null)
+    private async Task<string?> PromptPasswordAsync(string prompt, Func<string, int>? verify = null)
     {
         var dlg = new PasswordInputDialog();
         dlg.Init(prompt);
@@ -336,8 +336,20 @@ public sealed partial class HiddenFilesDialog : ContentDialog
             }
             var pwd = dlg.Answer;
             dlg.ClearSecret();
-            if (verify is null || verify(pwd)) return pwd;
-            dlg.ShowError("密码错误，请重试。");
+            if (verify is null) return pwd;
+            int rc = verify(pwd);
+            if (rc == NativeMethods.KSBOX_OK) return pwd;
+            if (rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD)
+            {
+                dlg.ShowError("密码错误，请重试。");
+                continue;
+            }
+
+            string detail = _store?.LastError ?? string.Empty;
+            dlg.ShowError(string.IsNullOrWhiteSpace(detail)
+                ? $"验证失败（错误码 {rc}），请检查系统加密服务后重试。"
+                : $"验证失败（错误码 {rc}）：{detail}");
+
         }
     }
 
