@@ -163,8 +163,14 @@ public sealed partial class HiddenFilesDialog : ContentDialog
 
     private void SaveAndRefresh(NativeMethods.Store store, List<string> errors)
     {
-        if (store.Save() != NativeMethods.KSBOX_OK)
-            errors.Add("保存失败，重启后记录可能丢失");
+        int rc = store.Save();
+        if (rc != NativeMethods.KSBOX_OK)
+        {
+            string detail = store.LastError;
+            errors.Add(string.IsNullOrWhiteSpace(detail)
+                ? $"保存失败（错误码 {rc}），重启后记录可能丢失"
+                : $"保存失败（错误码 {rc}）：{detail}，重启后记录可能丢失");
+        }
         Refresh();
     }
 
@@ -263,7 +269,10 @@ public sealed partial class HiddenFilesDialog : ContentDialog
         int rc = store.HiddenSetPassword(row.FullPath, oldPassword, newPassword);
         if (rc != NativeMethods.KSBOX_OK)
         {
-            SetStatus("", new[] { rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD ? "当前密码错误" : $"保存失败（{rc}）" });
+            string detail = store.LastError;
+            SetStatus("", new[] { rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
+                ? "当前密码错误"
+                : string.IsNullOrWhiteSpace(detail) ? $"保存失败（{rc}）" : $"保存失败（{rc}）：{detail}" });
             return;
         }
         var errors = new List<string>();
