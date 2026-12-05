@@ -20,3 +20,16 @@ set_target_properties(ksbox_tests PROPERTIES
 )
 
 add_test(NAME core COMMAND ksbox_tests)
+
+
+# 独立加密原语测试：直接编译 crypto.cpp，以便注入确定性的 RNG provider。
+add_executable(ksbox_crypto_tests crypto_tests.cpp ../src/crypto.cpp)
+target_include_directories(ksbox_crypto_tests PRIVATE ${CMAKE_SOURCE_DIR}/src)
+if(MSVC)
+  target_compile_options(ksbox_crypto_tests PRIVATE /utf-8)
+endif()
+set_target_properties(ksbox_crypto_tests PROPERTIES
+  OUTPUT_NAME "ksbox_crypto_tests"
+  RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIR}"
+)
+add_test(NAME crypto COMMAND ksbox_crypto_tests)
