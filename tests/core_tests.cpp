@@ -307,11 +307,11 @@ void test_entries()
     CHECK(emptyPasswordId > 0);
     CHECK_RC(ksbx_save(st), KSBOX_OK);
     std::wstring emptyPasswordEntry = take(ksbx_get_entry(st, emptyPasswordId));
-    CHECK(contains(emptyPasswordEntry, L"\\"password\\":\\")\\\""));
+    CHECK(contains(emptyPasswordEntry, L"\"password\":\"\""));
     CHECK_RC(ksbx_lock(st), KSBOX_OK);
     CHECK_RC(ksbx_open(st, v.base.c_str(), L"master"), KSBOX_OK);
     emptyPasswordEntry = take(ksbx_get_entry(st, emptyPasswordId));
-    CHECK(contains(emptyPasswordEntry, L"\\"password\\":\\")\\\""));
+    CHECK(contains(emptyPasswordEntry, L"\"password\":\"\""));
 }
 
 void test_all_view_pins()
