@@ -2,7 +2,7 @@
 
 ![构建](https://img.shields.io/badge/Windows-x64-blue?logo=data:image/svg%2bxml;base64,PHN2ZyB0PSIxNzg2ODcyNzIwMTU2IiBjbGFzcz0iaWNvbiIgdmlld0JveD0iMCAwIDEwMjQgMTAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHAtaWQ9IjM3NzMiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cGF0aCBkPSJNNDE5Ljg0IDU0MC4xNnY0MDAuMzg0TDAgODgzLjJ2LTM0Mi41MjhoNDE5Ljg0eiBtMC00NTcuMjE2djQwNS41MDRIMFYxNDAuOGw0MTkuODQtNTcuODU2eiBtNjA0LjE2IDQ1Ny4yMTZWMTAyNEw0NjUuOTIgOTQ3LjJ2LTQwNi41MjhoNTU4LjA4ek0xMDI0IDB2NDg4LjQ0OEg0NjUuOTJWNzYuOEwxMDI0IDB6IiBmaWxsPSIjZmZmZmZmIiBwLWlkPSIzNzc0Ij48L3BhdGg+PC9zdmc+)
 [![版本](https://img.shields.io/github/v/release/XKPU/KeySecBox?logo=github)](https://github.com/XKPU/KeySecBox/releases/latest)
-[[许可证](https://img.shields.io/github/license/XKPU/KeySecBox?logo=data:image/svg+xml;base64,PHN2ZyB0PSIxNzg2ODczMTA1MjgwIiBjbGFzcz0iaWNvbiIgdmlld0JveD0iMCAwIDEwMjQgMTAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHAtaWQ9IjY2MzEiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cGF0aCBkPSJNNTEyIDE2QzIzOC4wNjYgMTYgMTYgMjM4LjA2NiAxNiA1MTJzMjIyLjA2NiA0OTYgNDk2IDQ5NiA0OTYtMjIyLjA2NiA0OTYtNDk2Uzc4NS45MzQgMTYgNTEyIDE2eiBtMCA4OTZjLTIyMS4wNjQgMC00MDAtMTc4LjkwMi00MDAtNDAwIDAtMjIxLjA2MiAxNzguOTAyLTQwMCA0MDAtNDAwIDIyMS4wNjQgMCA0MDAgMTc4LjkwMiA0MDAgNDAwIDAgMjIxLjA2NC0xNzguOTAyIDQwMC00MDAgNDAweiBtMjE0LjcwMi0yMDIuMTI4Yy0xOS4yMjggMTkuNDI0LTkxLjA2IDgyLjc5Mi0yMDguMTMgODIuNzkyLTE2NC44NiAwLTI4MC45NjgtMTIyLjg1LTI4MC45NjgtMjgzLjEzNCAwLTE1OC4zMDQgMTIwLjU1LTI3OC44MDIgMjc5LjUyNC0yNzguODAyIDExMS4wNjIgMCAxNzcuNDc2IDUzLjI0IDE5NS4xODYgNjkuNTU4YTIzLjkzIDIzLjkzIDAgMCAxIDMuODcyIDMwLjY0NGwtMzYuMzEgNTYuMjI2Yy03LjY4MiAxMS45LTIzLjkzMiAxNC41NjQtMzQuOTk4IDUuODQyLTE3LjE5LTEzLjU1Mi02My42MjgtNDUuMDc2LTEyMy40MTYtNDUuMDc2LTk2LjYwNiAwLTE1NS44MzIgNzAuNjYtMTU1LjgzMiAxNjAuMTY0IDAgODMuMTc4IDUzLjc3NiAxNjcuMzg0IDE1Ni41NTQgMTY3LjM4NCA2NS4zMTQgMCAxMTMuNjg2LTM4LjA3OCAxMzEuNDUyLTU0LjQ1IDEwLjU0LTkuNzE0IDI3LjE5Mi04LjA3OCAzNS42NCAzLjQ3NmwzOS43MyA1NC4zNGEyMy44OTQgMjMuODk0IDAgMCAxLTIuMzA0IDMxLjAzNnoiIGZpbGw9IiNmZmZmZmYiIHAtaWQ9IjY2MzIiPjwvcGF0aD48L3N2Zz4=)](LICENSE)
+[![许可证](https://img.shields.io/github/license/XKPU/KeySecBox?logo=data:image/svg+xml;base64,PHN2ZyB0PSIxNzg2ODczMTA1MjgwIiBjbGFzcz0iaWNvbiIgdmlld0JveD0iMCAwIDEwMjQgMTAyNCIgdmVyc2lvbj0iMS4xIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHAtaWQ9IjY2MzEiIHdpZHRoPSIyMDAiIGhlaWdodD0iMjAwIj48cGF0aCBkPSJNNTEyIDE2QzIzOC4wNjYgMTYgMTYgMjM4LjA2NiAxNiA1MTJzMjIyLjA2NiA0OTYgNDk2IDQ5NiA0OTYtMjIyLjA2NiA0OTYtNDk2Uzc4NS45MzQgMTYgNTEyIDE2eiBtMCA4OTZjLTIyMS4wNjQgMC00MDAtMTc4LjkwMi00MDAtNDAwIDAtMjIxLjA2MiAxNzguOTAyLTQwMCA0MDAtNDAwIDIyMS4wNjQgMCA0MDAgMTc4LjkwMiA0MDAgNDAwIDAgMjIxLjA2NC0xNzguOTAyIDQwMC00MDAgNDAweiBtMjE0LjcwMi0yMDIuMTI4Yy0xOS4yMjggMTkuNDI0LTkxLjA2IDgyLjc5Mi0yMDguMTMgODIuNzkyLTE2NC44NiAwLTI4MC45NjgtMTIyLjg1LTI4MC45NjgtMjgzLjEzNCAwLTE1OC4zMDQgMTIwLjU1LTI3OC44MDIgMjc5LjUyNC0yNzguODAyIDExMS4wNjIgMCAxNzcuNDc2IDUzLjI0IDE5NS4xODYgNjkuNTU4YTIzLjkzIDIzLjkzIDAgMCAxIDMuODcyIDMwLjY0NGwtMzYuMzEgNTYuMjI2Yy03LjY4MiAxMS45LTIzLjkzMiAxNC41NjQtMzQuOTk4IDUuODQyLTE3LjE5LTEzLjU1Mi02My42MjgtNDUuMDc2LTEyMy40MTYtNDUuMDc2LTk2LjYwNiAwLTE1NS44MzIgNzAuNjYtMTU1LjgzMiAxNjAuMTY0IDAgODMuMTc4IDUzLjc3NiAxNjcuMzg0IDE1Ni41NTQgMTY3LjM4NCA2NS4zMTQgMCAxMTMuNjg2LTM4LjA3OCAxMzEuNDUyLTU0LjQ1IDEwLjU0LTkuNzE0IDI3LjE5Mi04LjA3OCAzNS42NCAzLjQ3NmwzOS43MyA1NC4zNGEyMy44OTQgMjMuODk0IDAgMCAxLTIuMzA0IDMxLjAzNnoiIGZpbGw9IiNmZmZmZmYiIHAtaWQ9IjY2MzIiPjwvcGF0aD48L3N2Zz4=)](LICENSE)
 
 本地优先的 Windows 密码保险库，支持保存恢复密钥。
 
@@ -13,10 +13,12 @@
 
 - [运行需求](#运行需求)
 - [安全设计](#安全设计)
+- [数据操作](#数据操作)
+- [隐藏文件](#隐藏文件)
 - [导入导出](#导入导出)
+- [文档列表](#文档列表)
 - [构建指南](#构建指南)
 - [运行时目录](#运行时目录)
-- [仓库结构](#仓库结构)
 - [许可证](#许可证)
 
 ## 运行需求
@@ -54,6 +56,12 @@
 - **单独密码**：可按项设置独立密码。设置后，进入软件（主密码解锁）还需再校验一次该密码才能执行「隐藏 / 恢复 / 移除」。
 - **加密存储**：列表整体加密保存于 `data\vault.hidden`（AES-256-GCM，随主密码改密一起重加密），路径与展示名不以明文落盘。
 - **注意**：单独密码只保护程序内的操作入口，属性隐藏不是加密；需要真正保密的内容请放进加密容器。
+
+## 文档列表
+
+- [支持文档](docs/SUPPORT.md)
+- [更新日志](docs/CHANGELOG.md)
+- [安全政策](docs/SECURITY.md)
 
 ## 构建指南
 
@@ -125,7 +133,7 @@ dotnet publish src\ui\KeySecBox.UI.csproj -c Release -r win-x64 ^
 
 ### 测试
 
-两套测试都不依赖第三方测试框架：
+两套测试均不依赖第三方测试框架：
 
 - `tests/core_tests.cpp`：核心 C API（仅经由 `src/keysecbox.h` 调用），覆盖解锁 / 锁定、
   分类与条目增删改查、多分类归属、"全部"视图排序、恢复密钥、隐藏文件记录与单独密码、
@@ -163,49 +171,6 @@ CI 配置见 `.github/workflows/ci.yml`：Windows 上分别构建并运行 Debug
 | `vault.diag.log` | 核心诊断日志 | 仅诊断模式开启时写入，已脱敏 |
 
 备份与迁移：直接拷贝整个 `data\` 文件夹即可完成完整备份或跨设备迁移。
-
-## 仓库结构
-
-```
-KeySecBox/
-├─ CMakeLists.txt                   C++ 核心构建配置（源文件清单以此为准）
-├─ CMakePresets.json                CMake 预设：vs2026 / debug / release / 测试预设
-├─ KeySecBox.DLL.vcxproj            解决方案用的 C++ 工程（需与 CMakeLists 保持一致）
-├─ KeySecBox.sln                    Visual Studio 解决方案（C++ + UI）
-├─ build_amd64.bat                  一键构建脚本（Debug / Release / Test）
-├─ LICENSE                          AGPL-3.0 许可证
-├─ .github/workflows/ci.yml         CI：核心测试 + 前端测试 + 前端编译
-├─ tests/
-│  ├─ CMakeLists.txt                测试目标
-│  ├─ core_tests.cpp                核心 C API 测试（ctest）
-│  └─ ui.tests/                     前端纯逻辑测试（控制台程序）
-└─ src/
-   ├─ keysecbox.h                   C API 定义
-   ├─ crypto.h / crypto.cpp         加密原语
-   ├─ json.hpp / json.cpp           轻量 JSON 解析
-   ├─ internal.h                    内部共用定义
-   ├─ vault.cpp                     保险库核心
-   ├─ persist.cpp                   存储层
-   ├─ format.cpp                    数据格式与序列化
-   ├─ diag.cpp                      诊断日志
-   └─ ui/                           WinUI 3 前端
-      ├─ KeySecBox.UI.csproj
-      ├─ app.manifest
-      ├─ Program.cs                 应用入口
-      ├─ App.xaml / App.xaml.cs     全局应用与未处理异常处理
-      ├─ AppPaths.cs                运行时路径与 data\ 布局
-      ├─ AppSettings.cs             偏好设置（主题 / 帧率 / 自动锁定等）
-      ├─ NativeMethods.cs           P/Invoke 绑定
-      ├─ RecoveryManager.cs         主密码找回
-      ├─ MainWindow.xaml(.cs)       主窗口
-      ├─ HiddenFilesDialog.xaml(.cs) 隐藏文件管理
-      ├─ HiddenFileService.cs       attrib +s +h +r / -s -h -r 属性操作
-      ├─ *Dialog.xaml(.cs)          解锁 / 条目 / 分类 / 导入导出 / 找回 / 设置等对话框
-      ├─ DialogHost.cs              对话框登记（自动锁定前统一收起）
-      ├─ Csv.cs                     极简 RFC4180 CSV 解析
-      ├─ Converters.cs              数据绑定转换器
-      └─ DialogAnim.cs              对话框动画
-```
 
 ## 许可证
 ```

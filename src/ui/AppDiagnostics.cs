@@ -6,13 +6,25 @@ using System.IO;
 namespace KeySecBox;
 
 /// <summary>
-/// 诊断日志：仅在诊断模式下写入 data\trace.log。
+/// 诊断日志：常规追踪仅在诊断模式下写入，失败详情不受开关限制。
 /// </summary>
 internal static class AppDiagnostics
 {
     public static void Trace(string message)
     {
         if (!AppPaths.TraceEnabled) return;
-        try { File.AppendAllText(AppPaths.TraceLog, $"[{DateTime.Now:HH:mm:ss.fff}] {message}\n"); } catch { }
+        Write(message);
+    }
+
+    public static void TraceFailure(string message) => Write(message);
+
+    private static void Write(string message)
+    {
+        try
+        {
+            Directory.CreateDirectory(AppPaths.DataDir);
+            File.AppendAllText(AppPaths.TraceLog, $"[{DateTime.Now:HH:mm:ss.fff}] {message}\n");
+        }
+        catch { }
     }
 }

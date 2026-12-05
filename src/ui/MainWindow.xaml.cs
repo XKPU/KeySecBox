@@ -247,7 +247,7 @@ namespace KeySecBox
         private string StoreFailure(string action, int code)
         {
             string detail = _store.LastError;
-            if (!string.IsNullOrWhiteSpace(detail)) Trace($"{action}失败（错误码 {code}）：{detail}");
+            if (!string.IsNullOrWhiteSpace(detail)) AppDiagnostics.TraceFailure($"{action}失败（错误码 {code}）：{detail}");
             return $"{action}失败（错误码 {code}）。";
         }
 
@@ -342,7 +342,7 @@ namespace KeySecBox
                     // 复用同一对话框重开，错误提示需在 ShowAsync 之前设置
                     dlg.ShowError(rc == NativeMethods.KSBOX_ERR_WRONG_PASSWORD
                         ? "密码错误，请重试。"
-                        : StoreFailure("打开保险库", rc));
+                        : StoreFailure(firstRun ? "创建保险库" : "打开保险库", rc));
                 }
 
                 LoadCategories();
